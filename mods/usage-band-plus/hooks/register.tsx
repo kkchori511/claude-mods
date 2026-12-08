@@ -73,9 +73,10 @@ const TITLE_INNER = 10
 const CACHE_INNER = 11
 const GREEN = '#98C379'
 
-// 좁은 화면용 2열 표: 한 칸 한 줄 ` Cx   6%  59k/1M `(약어 2 + 값 4 + 시간 7, 사이 공백).
-// 칸 안쪽 폭 17, 전체 37칸(│ + 17 + │ + 17 + │).
-const COMPACT_INNER = 17
+// 좁은 화면용 2열 표: 한 칸 한 줄 `Cx   6% 59k/1M`(약어 2 + 값 4 + 시간 6, 사이 공백).
+// 칸 안쪽 폭 14, 전체 31칸(│ + 14 + │ + 14 + │).
+const COMPACT_INNER = 14
+const COMPACT_SUB = 6
 const COMPACT_WIDTH = COMPACT_INNER * 2 + 3
 const SHORT: Record<string, string> = { context: 'Cx', five_hour: '5h', seven_day: 'Wk', cache: 'Ca' }
 const LEVELS = ' ▁▂▃▄▅▆▇█'
@@ -171,6 +172,13 @@ const compact = (n: number): string =>
     : n >= 1000
       ? `${Math.round(n / 1000)}k`
       : String(n)
+
+// 좁은 화면용 시간·토큰 글자: 6칸 안에 들게 공백을 빼고, 그래도 길면 컨텍스트는 쓴 양만 남긴다.
+const shortSub = (kind: string, sub: string): string => {
+  if (kind !== 'context') return sub.replace(/ /g, '')
+  const joined = sub.replace(/ \/ /, '/')
+  return cols(joined) <= COMPACT_SUB ? joined : (sub.split(' / ')[0] ?? '')
+}
 
 export const register: Register = on => {
   on('session.measure', async ($, e, next) => {
@@ -295,7 +303,7 @@ export const register: Register = on => {
           label: SHORT[item.kind] ?? item.label.slice(0, 2),
           color: COLORS[item.kind] ?? 'green',
           value: item.percent === null ? '–' : `${Math.round(item.percent)}%`,
-          sub: item.sub.replace(/ \/ /, '/'),
+          sub: shortSub(item.kind, item.sub),
         })),
         {
           key: 'cache',
@@ -304,7 +312,7 @@ export const register: Register = on => {
           value: lastAt === null ? '–' : `${Math.round(fraction * 100)}%`,
           valueColor: lastAt === null ? undefined : fill,
           dim: lastAt !== null && left <= 0,
-          sub: timeText,
+          sub: lastAt === null ? '–' : left <= 0 ? 'Exp' : timeText.replace(/^(\d+)m (\d+)s$/, '$1:$2'),
         },
       ]
       const pairs: (Cell | null)[][] = []
@@ -313,13 +321,11 @@ export const register: Register = on => {
       const padStart = (text: string, width: number) => ' '.repeat(Math.max(0, width - cols(text))) + text
       const cellText = (c: Cell) => (
         <Text dimColor={c.dim}>
-          <Text> </Text>
           <Text bold color={c.color}>{padStart(c.label, 2)}</Text>
           <Text> </Text>
           <Text bold color={c.valueColor}>{padStart(c.value, 4)}</Text>
           <Text> </Text>
-          <Text bold>{padStart(c.sub, 7)}</Text>
-          <Text> </Text>
+          <Text bold>{padStart(c.sub, COMPACT_SUB)}</Text>
         </Text>
       )
       const row = (pair: (Cell | null)[]) => (

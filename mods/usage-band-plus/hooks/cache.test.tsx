@@ -113,18 +113,18 @@ test('로고는 칸마다 색을 따로 칠한다 (색 물결)', async ($, on) =
   await ui.unmount()
 })
 
-test('좁은 화면: 막대·로고 없이 2열 표, 칸마다 약어 한 줄(37칸)로 줄여 그린다', async ($, on) => {
+test('좁은 화면: 막대·로고 없이 2열 표, 칸마다 약어 한 줄(31칸)로 줄여 그린다', async ($, on) => {
   setup(on, (7 * 60 + 50) * 1000)
   const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 40 }, surface: 'terminal' })
   const lines = (await ui.findAll({ type: 'Text' })).map(f => f.text ?? '')
   const table = lines.filter(t => /^[│┌├└]/.test(t) && t.length > 1)
 
-  expect(table.every(t => t.length === 37)).toBe(true)
+  expect(table.every(t => t.length === 31)).toBe(true)
   expect(table).toEqual([
-    '┌─────────────────┬─────────────────┐',
-    '│ Cx   6%  59k/1M │ 5h  20%  3h 54m │',
-    '│ Wk  51%  2d 16h │ Ca  87% 52m 10s │',
-    '└─────────────────┴─────────────────┘',
+    '┌──────────────┬──────────────┐',
+    '│Cx   6% 59k/1M│5h  20%  3h54m│',
+    '│Wk  51%  2d16h│Ca  87%  52:10│',
+    '└──────────────┴──────────────┘',
   ])
   expect(await ui.find({ type: 'Client' })).toBe(undefined)
   expect(lines.some(t => t.includes('█'))).toBe(false)
