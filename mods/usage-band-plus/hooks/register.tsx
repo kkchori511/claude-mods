@@ -72,6 +72,10 @@ const TITLE_INNER = 10
 // Cache 칸: 안쪽 폭 11. 배터리(5칸)와 시간(7칸)이 모두 홀수라 양쪽 여백이 똑같다.
 const CACHE_INNER = 11
 const GREEN = '#98C379'
+
+// 좁은 화면용 2열 표: 칸 안쪽 폭 11, 전체 25칸(│ + 11 + │ + 11 + │).
+const COMPACT_INNER = 11
+const COMPACT_WIDTH = COMPACT_INNER * 2 + 3
 const LEVELS = ' ▁▂▃▄▅▆▇█'
 const TTL_MS: Record<string, number> = { '5m': 5 * 60_000, '1h': 60 * 60_000 }
 
@@ -279,6 +283,70 @@ export const register: Register = on => {
     const pad = ' '.repeat(
       Math.max(0, Math.floor((tableWidth - cols(`Model : ${modelText} / Effort : ${effortText}`)) / 2)),
     )
+
+    // 화면이 표보다 좁으면(휴대폰 등) 막대·로고 없이 2열 표로 줄여 그린다.
+    if (e.props.bodyColumns < tableWidth) {
+      type Cell = { key: string; label: string; color: string; value: string; valueColor?: string; dim?: boolean; sub: string }
+      const cells: Cell[] = [
+        ...items.map(item => ({
+          key: item.kind,
+          label: item.label,
+          color: COLORS[item.kind] ?? 'green',
+          value: item.percent === null ? '–' : `${Math.round(item.percent)}%`,
+          sub: item.sub,
+        })),
+        {
+          key: 'cache',
+          label: 'Cache',
+          color: GREEN,
+          value: lastAt === null ? '–' : `${Math.round(fraction * 100)}%`,
+          valueColor: lastAt === null ? undefined : fill,
+          dim: lastAt !== null && left <= 0,
+          sub: timeText,
+        },
+      ]
+      const pairs: (Cell | null)[][] = []
+      for (let i = 0; i < cells.length; i += 2) pairs.push([cells[i] ?? null, cells[i + 1] ?? null])
+      const line = (l: string, m: string, r: string) => l + '─'.repeat(COMPACT_INNER) + m + '─'.repeat(COMPACT_INNER) + r
+      const row = (pair: (Cell | null)[], part: (c: Cell) => { text: string; color?: string; dim?: boolean }) => (
+        <Text>
+          {edge}
+          {pair.map((c, i) => {
+            const p = c === null ? { text: '' } : part(c)
+            return (
+              <Text key={c?.key ?? `empty-${i}`}>
+                <Text bold color={p.color} dimColor={p.dim}>{centered(p.text, COMPACT_INNER)}</Text>
+                {edge}
+              </Text>
+            )
+          })}
+        </Text>
+      )
+      const shortModel = modelText.replace(/^claude-/, '')
+      const footer = `${shortModel} · ${effortText}`
+      const footerPad = ' '.repeat(Math.max(0, Math.floor((COMPACT_WIDTH - cols(footer)) / 2)))
+
+      return (
+        <Box flexDirection="column">
+          <Text dimColor>{line('┌', '┬', '┐')}</Text>
+          {pairs.map((pair, i) => (
+            <Box key={`row-${i}`} flexDirection="column">
+              {i > 0 && <Text dimColor>{line('├', '┼', '┤')}</Text>}
+              {row(pair, c => ({ text: c.label, color: c.color }))}
+              {row(pair, c => ({ text: c.value, color: c.valueColor, dim: c.dim }))}
+              {row(pair, c => ({ text: c.sub, dim: c.dim }))}
+            </Box>
+          ))}
+          <Text dimColor>{line('└', '┴', '┘')}</Text>
+          <Text>
+            <Text>{footerPad}</Text>
+            <Text bold color={modelColor(currentModel)}>{shortModel}</Text>
+            <Text bold> · </Text>
+            <Text bold color={currentEffort === null ? undefined : EFFORT_COLORS[currentEffort]}>{effortText}</Text>
+          </Text>
+        </Box>
+      )
+    }
 
     return (
       <Box flexDirection="column">

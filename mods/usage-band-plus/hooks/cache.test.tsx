@@ -112,3 +112,26 @@ test('로고는 칸마다 색을 따로 칠한다 (색 물결)', async ($, on) =
   expect(colors.includes('#d97757')).toBe(true)
   await ui.unmount()
 })
+
+test('좁은 화면: 막대·로고 없이 2열 표(25칸)로 줄여 그린다', async ($, on) => {
+  setup(on, (7 * 60 + 50) * 1000)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 40 }, surface: 'terminal' })
+  const lines = (await ui.findAll({ type: 'Text' })).map(f => f.text ?? '')
+  const table = lines.filter(t => /^[│┌├└]/.test(t) && t.length > 1)
+
+  expect(table.every(t => t.length === 25)).toBe(true)
+  expect(table).toEqual([
+    '┌───────────┬───────────┐',
+    '│  Context  │  5-hour   │',
+    '│    6%     │    20%    │',
+    '│ 59k / 1M  │  3h 54m   │',
+    '├───────────┼───────────┤',
+    '│  Weekly   │   Cache   │',
+    '│    51%    │    87%    │',
+    '│  2d 16h   │  52m 10s  │',
+    '└───────────┴───────────┘',
+  ])
+  expect(await ui.find({ type: 'Client' })).toBe(undefined)
+  expect(lines.some(t => t.includes('█'))).toBe(false)
+  await ui.unmount()
+})
