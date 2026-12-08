@@ -163,3 +163,19 @@ test('중간 폭 화면: 시간 단위를 띄어 쓴 넓은 2열 표(39칸)로 �
   ])
   await ui.unmount()
 })
+
+test('퍼센트 색: 사용량은 50 미만 초록·80 미만 주황·그 이상 빨강, Cache 이름은 진보라', async ($, on) => {
+  setup(on, (35 * 60) * 1000)
+  for (const bodyColumns of [120, 48]) {
+    const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'terminal' })
+    const nodes = await ui.findAll({ type: 'Text' })
+    const colorOf = (text: string) => nodes.find(f => (f.text ?? '').trim() === text)?.props?.color
+    expect(colorOf('6%')).toBe('#98C379')
+    expect(colorOf('20%')).toBe('#98C379')
+    expect(colorOf('51%')).toBe('#F08C3A')
+    // Cache 퍼센트(남은 42%)는 2열 표에만 글자로 나온다: 20 초과~50이라 주황.
+    if (bodyColumns === 48) expect(colorOf('42%')).toBe('#F08C3A')
+    expect(colorOf(bodyColumns === 120 ? 'Cache' : 'Ca')).toBe('#8E5CE6')
+    await ui.unmount()
+  }
+})

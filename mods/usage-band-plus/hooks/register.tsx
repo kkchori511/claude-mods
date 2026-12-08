@@ -72,6 +72,8 @@ const TITLE_INNER = 10
 // Cache 칸: 안쪽 폭 11. 배터리(5칸)와 시간(7칸)이 모두 홀수라 양쪽 여백이 똑같다.
 const CACHE_INNER = 11
 const GREEN = '#98C379'
+// Cache 이름 글자 색: 초록 퍼센트와 겹치지 않게 진보라.
+const PURPLE = '#8E5CE6'
 
 // 좁은 화면용 2열 표: 한 칸 한 줄 `Cx   6% 59k/1M`(약어 2 + 값 4 + 시간 6, 사이 공백).
 // 칸 안쪽 폭 14, 전체 31칸(│ + 14 + │ + 14 + │).
@@ -98,12 +100,20 @@ const battery = (fraction: number): { top: number; bottom: number } => {
 }
 
 const batteryColor = (fraction: number): string =>
-  fraction > 0.5 ? GREEN : fraction > 0.2 ? YELLOW : RED
+  fraction > 0.5 ? GREEN : fraction > 0.2 ? AMBER : RED
+
+// 사용량 퍼센트 색: 보이는(반올림한) 값이 50 미만 초록, 80 미만 주황, 그 이상 빨강.
+// Cache는 남은 비율이라 거꾸로(batteryColor) 쓴다.
+const usageColor = (percent: number | null): string | undefined => {
+  if (percent === null) return undefined
+  const p = Math.round(percent)
+  return p < 50 ? GREEN : p < 80 ? AMBER : RED
+}
 
 // 배터리 색 물결의 띠 가운데 색: 배터리 색을 밝게 한 색.
 const HIGHLIGHTS: Record<string, string> = {
   [GREEN]: '#F0FFE6',
-  [YELLOW]: '#FFF8E0',
+  [AMBER]: '#FFE6D2',
   [RED]: '#FFDDD8',
 }
 
@@ -316,13 +326,14 @@ export const register: Register = on => {
           label: SHORT[item.kind] ?? item.label.slice(0, 2),
           color: COLORS[item.kind] ?? 'green',
           value: item.percent === null ? '–' : `${Math.round(item.percent)}%`,
+          valueColor: usageColor(item.percent),
           sub: shortSub(item.kind, item.sub),
           wideSub: wideSub(item.kind, item.sub),
         })),
         {
           key: 'cache',
           label: SHORT.cache ?? 'Ca',
-          color: GREEN,
+          color: PURPLE,
           value: lastAt === null ? '–' : `${Math.round(fraction * 100)}%`,
           valueColor: lastAt === null ? undefined : fill,
           dim: lastAt !== null && left <= 0,
@@ -430,7 +441,7 @@ export const register: Register = on => {
               {edge}
             </Text>
           ))}
-          <Text bold color={GREEN}>{centered('Cache', CACHE_INNER)}</Text>
+          <Text bold color={PURPLE}>{centered('Cache', CACHE_INNER)}</Text>
           {edge}
         </Text>
         <Text dimColor>{rule('├', '┼', '┤', count)}</Text>
@@ -446,7 +457,7 @@ export const register: Register = on => {
             <Text>
               {items.map(item => (
                 <Text key={item.kind}>
-                  <Text bold>
+                  <Text bold color={usageColor(item.percent)}>
                     {centered(item.percent === null ? '–' : `${Math.round(item.percent)}%`)}
                   </Text>
                   {edge}
