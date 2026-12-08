@@ -78,6 +78,10 @@ const GREEN = '#98C379'
 const COMPACT_INNER = 14
 const COMPACT_SUB = 6
 const COMPACT_WIDTH = COMPACT_INNER * 2 + 3
+// 더 좁으면(세로 분할 페인 등) 왼쪽에 Cx·5h·Wk를 한 줄씩 쌓고, 오른쪽 칸에 Cache를 세로로 놓는다.
+// 오른쪽 칸 안쪽 폭 7, 전체 24칸(│ + 14 + │ + 7 + │).
+const STACK_CACHE = 7
+const STACK_WIDTH = COMPACT_INNER + STACK_CACHE + 3
 const SHORT: Record<string, string> = { context: 'Cx', five_hour: '5h', seven_day: 'Wk', cache: 'Ca' }
 const LEVELS = ' ▁▂▃▄▅▆▇█'
 const TTL_MS: Record<string, number> = { '5m': 5 * 60_000, '1h': 60 * 60_000 }
@@ -341,7 +345,47 @@ export const register: Register = on => {
       )
       const shortModel = modelText.replace(/^claude-/, '')
       const footer = `${shortModel} · ${effortText}`
-      const footerPad = ' '.repeat(Math.max(0, Math.floor((COMPACT_WIDTH - cols(footer)) / 2)))
+      const footerLine = (width: number) => (
+        <Text>
+          <Text>{' '.repeat(Math.max(0, Math.floor((width - cols(footer)) / 2)))}</Text>
+          <Text bold color={modelColor(currentModel)}>{shortModel}</Text>
+          <Text bold> · </Text>
+          <Text bold color={currentEffort === null ? undefined : EFFORT_COLORS[currentEffort]}>{effortText}</Text>
+        </Text>
+      )
+
+      if (e.props.bodyColumns < COMPACT_WIDTH) {
+        const usage = cells.slice(0, -1)
+        const cache = cells[cells.length - 1] as Cell
+        const cacheLines: { text: string; color?: string }[] = [
+          { text: 'Cache', color: cache.color },
+          { text: cache.value, color: cache.valueColor },
+          { text: cache.sub },
+        ]
+        const rows = Math.max(usage.length, cacheLines.length)
+        const stackLine = (l: string, m: string, r: string) =>
+          l + '─'.repeat(COMPACT_INNER) + m + '─'.repeat(STACK_CACHE) + r
+        return (
+          <Box flexDirection="column">
+            <Text dimColor>{stackLine('┌', '┬', '┐')}</Text>
+            {Array.from({ length: rows }, (_, i) => {
+              const c = usage[i]
+              const side = cacheLines[i]
+              return (
+                <Text key={c?.key ?? `row-${i}`}>
+                  {edge}
+                  {c === undefined ? <Text>{' '.repeat(COMPACT_INNER)}</Text> : cellText(c)}
+                  {edge}
+                  <Text bold color={side?.color} dimColor={cache.dim}>{centered(side?.text ?? '', STACK_CACHE)}</Text>
+                  {edge}
+                </Text>
+              )
+            })}
+            <Text dimColor>{stackLine('└', '┴', '┘')}</Text>
+            {footerLine(STACK_WIDTH)}
+          </Box>
+        )
+      }
 
       return (
         <Box flexDirection="column">
@@ -350,12 +394,7 @@ export const register: Register = on => {
             <Box key={`row-${i}`}>{row(pair)}</Box>
           ))}
           <Text dimColor>{line('└', '┴', '┘')}</Text>
-          <Text>
-            <Text>{footerPad}</Text>
-            <Text bold color={modelColor(currentModel)}>{shortModel}</Text>
-            <Text bold> · </Text>
-            <Text bold color={currentEffort === null ? undefined : EFFORT_COLORS[currentEffort]}>{effortText}</Text>
-          </Text>
+          {footerLine(COMPACT_WIDTH)}
         </Box>
       )
     }

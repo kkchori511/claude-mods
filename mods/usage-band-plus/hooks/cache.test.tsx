@@ -130,3 +130,20 @@ test('좁은 화면: 막대·로고 없이 2열 표, 칸마다 약어 한 줄(31
   expect(lines.some(t => t.includes('█'))).toBe(false)
   await ui.unmount()
 })
+
+test('더 좁은 화면: 왼쪽에 사용량을 한 줄씩 쌓고 오른쪽에 Cache를 세로로 둔다(24칸)', async ($, on) => {
+  setup(on, (7 * 60 + 50) * 1000)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 30 }, surface: 'terminal' })
+  const lines = (await ui.findAll({ type: 'Text' })).map(f => f.text ?? '')
+  const table = lines.filter(t => /^[│┌├└]/.test(t) && t.length > 1)
+
+  expect(table.every(t => t.length === 24)).toBe(true)
+  expect(table).toEqual([
+    '┌──────────────┬───────┐',
+    '│Cx   6% 59k/1M│ Cache │',
+    '│5h  20%  3h54m│  87%  │',
+    '│Wk  51%  2d16h│ 52:10 │',
+    '└──────────────┴───────┘',
+  ])
+  await ui.unmount()
+})
