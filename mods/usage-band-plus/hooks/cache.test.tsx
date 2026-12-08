@@ -115,7 +115,7 @@ test('로고는 칸마다 색을 따로 칠한다 (색 물결)', async ($, on) =
 
 test('좁은 화면: 막대·로고 없이 2열 표, 칸마다 약어 한 줄(31칸)로 줄여 그린다', async ($, on) => {
   setup(on, (7 * 60 + 50) * 1000)
-  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 40 }, surface: 'terminal' })
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 35 }, surface: 'terminal' })
   const lines = (await ui.findAll({ type: 'Text' })).map(f => f.text ?? '')
   const table = lines.filter(t => /^[│┌├└]/.test(t) && t.length > 1)
 
@@ -144,6 +144,22 @@ test('더 좁은 화면: 왼쪽에 사용량을 한 줄씩 쌓고 오른쪽에 C
     '│5h  20%  3h54m│  87%  │',
     '│Wk  51%  2d16h│ 52:10 │',
     '└──────────────┴───────┘',
+  ])
+  await ui.unmount()
+})
+
+test('중간 폭 화면: 시간 단위를 띄어 쓴 넓은 2열 표(39칸)로 그린다', async ($, on) => {
+  setup(on, (7 * 60 + 50) * 1000)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 48 }, surface: 'terminal' })
+  const lines = (await ui.findAll({ type: 'Text' })).map(f => f.text ?? '')
+  const table = lines.filter(t => /^[│┌├└]/.test(t) && t.length > 1)
+
+  expect(table.every(t => t.length === 39)).toBe(true)
+  expect(table).toEqual([
+    '┌──────────────────┬──────────────────┐',
+    '│ Cx   6% 59k / 1M │ 5h  20%   3h 54m │',
+    '│ Wk  51%   2d 16h │ Ca  87%  52m 10s │',
+    '└──────────────────┴──────────────────┘',
   ])
   await ui.unmount()
 })

@@ -78,6 +78,11 @@ const GREEN = '#98C379'
 const COMPACT_INNER = 14
 const COMPACT_SUB = 6
 const COMPACT_WIDTH = COMPACT_INNER * 2 + 3
+// 여유가 있으면(39칸 이상) 시간 단위를 띄어 쓴 넓은 2열 표: `│ Cx   6% 59k / 1M │`.
+// 칸 안쪽 폭 18(여백 1 + 약어 2 + 값 4 + 시간 8 + 사이 공백 + 여백 1), 전체 39칸.
+const WIDE_SUB = 8
+const WIDE_INNER = 2 + 1 + 4 + 1 + WIDE_SUB + 2
+const WIDE_WIDTH = WIDE_INNER * 2 + 3
 // 더 좁으면(세로 분할 페인 등) 왼쪽에 Cx·5h·Wk를 한 줄씩 쌓고, 오른쪽 칸에 Cache를 세로로 놓는다.
 // 오른쪽 칸 안쪽 폭 7, 전체 24칸(│ + 14 + │ + 7 + │).
 const STACK_CACHE = 7
@@ -183,6 +188,10 @@ const shortSub = (kind: string, sub: string): string => {
   const joined = sub.replace(/ \/ /, '/')
   return cols(joined) <= COMPACT_SUB ? joined : (sub.split(' / ')[0] ?? '')
 }
+
+// 넓은 2열 표용: 띄어 쓴 그대로 두고, 8칸을 넘으면 컨텍스트는 쓴 양만 남긴다.
+const wideSub = (kind: string, sub: string): string =>
+  kind !== 'context' || cols(sub) <= WIDE_SUB ? sub : (sub.split(' / ')[0] ?? '')
 
 export const register: Register = on => {
   on('session.measure', async ($, e, next) => {
@@ -300,7 +309,7 @@ export const register: Register = on => {
 
     // 화면이 표보다 좁으면(휴대폰 등) 막대·로고 없이 2열 표로 줄여 그린다.
     if (e.props.bodyColumns < tableWidth) {
-      type Cell = { key: string; label: string; color: string; value: string; valueColor?: string; dim?: boolean; sub: string }
+      type Cell = { key: string; label: string; color: string; value: string; valueColor?: string; dim?: boolean; sub: string; wideSub: string }
       const cells: Cell[] = [
         ...items.map(item => ({
           key: item.kind,
@@ -308,6 +317,7 @@ export const register: Register = on => {
           color: COLORS[item.kind] ?? 'green',
           value: item.percent === null ? '–' : `${Math.round(item.percent)}%`,
           sub: shortSub(item.kind, item.sub),
+          wideSub: wideSub(item.kind, item.sub),
         })),
         {
           key: 'cache',
@@ -317,19 +327,25 @@ export const register: Register = on => {
           valueColor: lastAt === null ? undefined : fill,
           dim: lastAt !== null && left <= 0,
           sub: lastAt === null ? '–' : left <= 0 ? 'Exp' : timeText.replace(/^(\d+)m (\d+)s$/, '$1:$2'),
+          wideSub: lastAt === null ? '–' : timeText,
         },
       ]
       const pairs: (Cell | null)[][] = []
       for (let i = 0; i < cells.length; i += 2) pairs.push([cells[i] ?? null, cells[i + 1] ?? null])
-      const line = (l: string, m: string, r: string) => l + '─'.repeat(COMPACT_INNER) + m + '─'.repeat(COMPACT_INNER) + r
+      // 39칸 이상이면 넓은 2열 표(칸 양옆 여백, 시간 띄어쓰기), 아니면 31칸 표.
+      const wide = e.props.bodyColumns >= WIDE_WIDTH
+      const inner = wide ? WIDE_INNER : COMPACT_INNER
+      const line = (l: string, m: string, r: string) => l + '─'.repeat(inner) + m + '─'.repeat(inner) + r
       const padStart = (text: string, width: number) => ' '.repeat(Math.max(0, width - cols(text))) + text
-      const cellText = (c: Cell) => (
+      const cellText = (c: Cell, roomy = false) => (
         <Text dimColor={c.dim}>
+          {roomy ? <Text> </Text> : null}
           <Text bold color={c.color}>{padStart(c.label, 2)}</Text>
           <Text> </Text>
           <Text bold color={c.valueColor}>{padStart(c.value, 4)}</Text>
           <Text> </Text>
-          <Text bold>{padStart(c.sub, COMPACT_SUB)}</Text>
+          <Text bold>{roomy ? padStart(c.wideSub, WIDE_SUB) : padStart(c.sub, COMPACT_SUB)}</Text>
+          {roomy ? <Text> </Text> : null}
         </Text>
       )
       const row = (pair: (Cell | null)[]) => (
@@ -337,7 +353,7 @@ export const register: Register = on => {
           {edge}
           {pair.map((c, i) => (
             <Text key={c?.key ?? `empty-${i}`}>
-              {c === null ? <Text>{' '.repeat(COMPACT_INNER)}</Text> : cellText(c)}
+              {c === null ? <Text>{' '.repeat(inner)}</Text> : cellText(c, wide)}
               {edge}
             </Text>
           ))}
@@ -394,7 +410,7 @@ export const register: Register = on => {
             <Box key={`row-${i}`}>{row(pair)}</Box>
           ))}
           <Text dimColor>{line('└', '┴', '┘')}</Text>
-          {footerLine(COMPACT_WIDTH)}
+          {footerLine(wide ? WIDE_WIDTH : COMPACT_WIDTH)}
         </Box>
       )
     }
