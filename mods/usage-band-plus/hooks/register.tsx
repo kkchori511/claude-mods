@@ -73,9 +73,11 @@ const TITLE_INNER = 10
 const CACHE_INNER = 11
 const GREEN = '#98C379'
 
-// 좁은 화면용 2열 표: 칸 안쪽 폭 11, 전체 25칸(│ + 11 + │ + 11 + │).
-const COMPACT_INNER = 11
+// 좁은 화면용 2열 표: 한 칸 한 줄 ` Cx   6%  59k/1M `(약어 2 + 값 4 + 시간 7, 사이 공백).
+// 칸 안쪽 폭 17, 전체 37칸(│ + 17 + │ + 17 + │).
+const COMPACT_INNER = 17
 const COMPACT_WIDTH = COMPACT_INNER * 2 + 3
+const SHORT: Record<string, string> = { context: 'Cx', five_hour: '5h', seven_day: 'Wk', cache: 'Ca' }
 const LEVELS = ' ▁▂▃▄▅▆▇█'
 const TTL_MS: Record<string, number> = { '5m': 5 * 60_000, '1h': 60 * 60_000 }
 
@@ -290,14 +292,14 @@ export const register: Register = on => {
       const cells: Cell[] = [
         ...items.map(item => ({
           key: item.kind,
-          label: item.label,
+          label: SHORT[item.kind] ?? item.label.slice(0, 2),
           color: COLORS[item.kind] ?? 'green',
           value: item.percent === null ? '–' : `${Math.round(item.percent)}%`,
-          sub: item.sub,
+          sub: item.sub.replace(/ \/ /, '/'),
         })),
         {
           key: 'cache',
-          label: 'Cache',
+          label: SHORT.cache ?? 'Ca',
           color: GREEN,
           value: lastAt === null ? '–' : `${Math.round(fraction * 100)}%`,
           valueColor: lastAt === null ? undefined : fill,
@@ -308,18 +310,27 @@ export const register: Register = on => {
       const pairs: (Cell | null)[][] = []
       for (let i = 0; i < cells.length; i += 2) pairs.push([cells[i] ?? null, cells[i + 1] ?? null])
       const line = (l: string, m: string, r: string) => l + '─'.repeat(COMPACT_INNER) + m + '─'.repeat(COMPACT_INNER) + r
-      const row = (pair: (Cell | null)[], part: (c: Cell) => { text: string; color?: string; dim?: boolean }) => (
+      const padStart = (text: string, width: number) => ' '.repeat(Math.max(0, width - cols(text))) + text
+      const cellText = (c: Cell) => (
+        <Text dimColor={c.dim}>
+          <Text> </Text>
+          <Text bold color={c.color}>{padStart(c.label, 2)}</Text>
+          <Text> </Text>
+          <Text bold color={c.valueColor}>{padStart(c.value, 4)}</Text>
+          <Text> </Text>
+          <Text bold>{padStart(c.sub, 7)}</Text>
+          <Text> </Text>
+        </Text>
+      )
+      const row = (pair: (Cell | null)[]) => (
         <Text>
           {edge}
-          {pair.map((c, i) => {
-            const p = c === null ? { text: '' } : part(c)
-            return (
-              <Text key={c?.key ?? `empty-${i}`}>
-                <Text bold color={p.color} dimColor={p.dim}>{centered(p.text, COMPACT_INNER)}</Text>
-                {edge}
-              </Text>
-            )
-          })}
+          {pair.map((c, i) => (
+            <Text key={c?.key ?? `empty-${i}`}>
+              {c === null ? <Text>{' '.repeat(COMPACT_INNER)}</Text> : cellText(c)}
+              {edge}
+            </Text>
+          ))}
         </Text>
       )
       const shortModel = modelText.replace(/^claude-/, '')
@@ -330,12 +341,7 @@ export const register: Register = on => {
         <Box flexDirection="column">
           <Text dimColor>{line('┌', '┬', '┐')}</Text>
           {pairs.map((pair, i) => (
-            <Box key={`row-${i}`} flexDirection="column">
-              {i > 0 && <Text dimColor>{line('├', '┼', '┤')}</Text>}
-              {row(pair, c => ({ text: c.label, color: c.color }))}
-              {row(pair, c => ({ text: c.value, color: c.valueColor, dim: c.dim }))}
-              {row(pair, c => ({ text: c.sub, dim: c.dim }))}
-            </Box>
+            <Box key={`row-${i}`}>{row(pair)}</Box>
           ))}
           <Text dimColor>{line('└', '┴', '┘')}</Text>
           <Text>
