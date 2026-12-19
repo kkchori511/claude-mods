@@ -295,6 +295,10 @@ export const register: Register = on => {
     )
     const ui = $.ui.resolve(e)
     const { Box, Text } = ui
+    // 데스크톱 앱은 가변폭 글꼴로 그려 선 문자 표가 어긋난다:
+    // 창 폭과 상관없이 39칸 2열 표를 고정폭(mono) Box 안에 그린다.
+    const desktop = e.surface === 'desktop'
+    const columns = desktop ? WIDE_WIDTH : e.props.bodyColumns
     const Client = 'Client' in ui ? ui.Client : null
     const items = [
       { kind: 'context', label: 'Context', percent: snap.contextPercent, sub: snap.contextTokens === null || snap.contextWindow === null ? '' : `${compact(snap.contextTokens)} / ${compact(snap.contextWindow)}` },
@@ -318,7 +322,7 @@ export const register: Register = on => {
     )
 
     // 화면이 표보다 좁으면(휴대폰 등) 막대·로고 없이 2열 표로 줄여 그린다.
-    if (e.props.bodyColumns < tableWidth) {
+    if (columns < tableWidth) {
       type Cell = { key: string; label: string; color: string; value: string; valueColor?: string; dim?: boolean; sub: string; wideSub: string }
       const cells: Cell[] = [
         ...items.map(item => ({
@@ -344,7 +348,7 @@ export const register: Register = on => {
       const pairs: (Cell | null)[][] = []
       for (let i = 0; i < cells.length; i += 2) pairs.push([cells[i] ?? null, cells[i + 1] ?? null])
       // 39칸 이상이면 넓은 2열 표(칸 양옆 여백, 시간 띄어쓰기), 아니면 31칸 표.
-      const wide = e.props.bodyColumns >= WIDE_WIDTH
+      const wide = columns >= WIDE_WIDTH
       const inner = wide ? WIDE_INNER : COMPACT_INNER
       const line = (l: string, m: string, r: string) => l + '─'.repeat(inner) + m + '─'.repeat(inner) + r
       const padStart = (text: string, width: number) => ' '.repeat(Math.max(0, width - cols(text))) + text
@@ -381,7 +385,7 @@ export const register: Register = on => {
         </Text>
       )
 
-      if (e.props.bodyColumns < COMPACT_WIDTH) {
+      if (columns < COMPACT_WIDTH) {
         const usage = cells.slice(0, -1)
         const cache = cells[cells.length - 1] as Cell
         const cacheLines: { text: string; color?: string }[] = [
@@ -415,7 +419,7 @@ export const register: Register = on => {
       }
 
       return (
-        <Box flexDirection="column">
+        <Box flexDirection="column" {...(desktop ? { mono: true } : {})}>
           <Text dimColor>{line('┌', '┬', '┐')}</Text>
           {pairs.map((pair, i) => (
             <Box key={`row-${i}`}>{row(pair)}</Box>

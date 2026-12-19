@@ -179,3 +179,21 @@ test('퍼센트 색: 사용량은 50 미만 초록·80 미만 주황·그 이상
     await ui.unmount()
   }
 })
+
+test('데스크톱 앱: 창 폭과 상관없이 39칸 2열 표를 고정폭 Box에 그린다', async ($, on) => {
+  setup(on, (7 * 60 + 50) * 1000)
+  for (const bodyColumns of [120, 30]) {
+    const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
+    const lines = (await ui.findAll({ type: 'Text' })).map(f => f.text ?? '')
+    const table = lines.filter(t => /^[│┌├└]/.test(t) && t.length > 1)
+    expect(table).toEqual([
+      '┌──────────────────┬──────────────────┐',
+      '│ Cx   6% 59k / 1M │ 5h  20%   3h 54m │',
+      '│ Wk  51%   2d 16h │ Ca  87%  52m 10s │',
+      '└──────────────────┴──────────────────┘',
+    ])
+    const boxes = await ui.findAll({ type: 'Box' })
+    expect(boxes.some(b => b.props?.mono === true)).toBe(true)
+    await ui.unmount()
+  }
+})
